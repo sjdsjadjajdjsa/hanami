@@ -668,16 +668,21 @@ impl App {
     }
 
     /// Asks for a program with the system's file picker, then adds it and
-    /// lets the user name it.
+    /// lets the user name it. Cancelled, it goes back to the panel: on macOS
+    /// the picker puts the hidden panel back on screen as it closes, and a
+    /// panel Hanami thinks is hidden stands still.
     fn pick_game(&self) {
         log("asking for a program");
         self.hide();
         std::thread::spawn(|| {
             let picked = rfd::FileDialog::new().set_title("Pick a game's program").pick_file();
             log(&format!("picked {picked:?}"));
-            if let Some(path) = picked {
-                let _ = slint::invoke_from_event_loop(move || with_app(|app| app.add_game(&path)));
-            }
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|app| match &picked {
+                    Some(path) => app.add_game(path),
+                    None => app.show(),
+                })
+            });
         });
     }
 

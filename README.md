@@ -158,11 +158,11 @@ start says Apple couldn't check it: open **System Settings, Privacy &
 Security** and click **Open Anyway**. It lives in the menu bar, with no
 Dock icon; the hotkey is Control+Option+H.
 
-Tried on a real Mac: installing from the disk image, the panel, the menu
-bar icon, opening and closing, moving it (hold Option or Command and drag),
-search, and finding games among your apps. Built but not yet tried by hand:
-the hotkey, **Open at login**, adding an app with **+**, a game controller,
-and finding Steam, Epic, Heroic and Prism Launcher games. Not there yet:
+Tried on a real Mac: installing from the disk image, the panel, the hotkey,
+the menu bar icon and its menu, opening and closing, moving it (hold Option
+or Command and drag), search, adding an app with **+**, and finding games
+among your apps. Built but not yet tried by hand: a game controller, and
+finding Steam, Epic, Heroic and Prism Launcher games. Not there yet:
 the blur behind the panel, notarization, and Mac names in the known-ports
 list. The
 [guide](GUIDE.md#macos-beta) has the details; please

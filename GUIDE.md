@@ -385,9 +385,11 @@ Right-click the tray icon and pick **Open at login**. A tick shows it is on;
 pick it again to turn it off. On Linux this writes
 `~/.config/autostart/hanami.desktop` (pointing at the AppImage when you run
 one); on Windows it sets the same startup entry as the installer's tick box;
-on macOS it writes `~/Library/LaunchAgents/dev.lilygrove.hanami.plist`,
-which takes effect from the next login and shows in System Settings, General,
-Login Items, under "Allow in the Background".
+on macOS it writes `~/Library/LaunchAgents/dev.lilygrove.hanami.plist`.
+There's no prompt when you pick it: macOS reads the file at your next login,
+may say "Background Items Added", and from then on lists Hanami in System
+Settings, General, Login Items, under "Allow in the Background" (not in the
+"Open at Login" list). Turning it off there keeps Hanami from starting.
 Hanami then starts in the tray only, without opening the panel.
 
 ## Changing the look
@@ -515,9 +517,10 @@ own code, like a graphics driver taking it down, leaves no file.
 The Mac version is new and has had less use than the others:
 
 - No blur behind the panel yet; it is plain see-through, like on Windows.
-- Not yet tried by hand on a Mac: the hotkey, **Open at login**, adding an
-  app with **+**, game controllers, and finding Steam, Epic, Heroic and
-  Prism Launcher games (written to their usual folders). If one of them
+- Not yet tried by hand on a Mac: game controllers, Hanami actually
+  starting at login (picking **Open at login** writes its file), and
+  finding Steam, Epic, Heroic and Prism Launcher games (written to their
+  usual folders). If one of them
   doesn't work, **Report a problem** helps.
 - The known-ports list has no Mac file names yet, so `ports` finds only
   games with a `hanami-game.toml` and your own Rust games. GOG and Lutris
