@@ -324,8 +324,11 @@ impl<D: HasDisplayHandle, W: HasWindowHandle> BufferInterface for BufferImpl<'_,
         // `CGImageByteOrderInfo` and `CGImagePixelFormatInfo` (see e.g. `CGBitmapInfoMake`).
         //
         // TODO: Use `CGBitmapInfo::new` once the next version of objc2-core-graphics is released.
+        //
+        // Hanami: premultiplied alpha instead of `NoneSkipFirst`, so the panel is see-through
+        // on macOS the way it is on Wayland, X11 and Windows. See PATCH.md.
         let bitmap_info = CGBitmapInfo(
-            CGImageAlphaInfo::NoneSkipFirst.0
+            CGImageAlphaInfo::PremultipliedFirst.0
                 | CGImageComponentInfo::Integer.0
                 | CGImageByteOrderInfo::Order32Little.0
                 | CGImagePixelFormatInfo::Packed.0,

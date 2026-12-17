@@ -68,6 +68,9 @@ command = "soh.appimage"
 [windows]
 command = "soh.exe"
 args = []
+
+[macos]
+command = "soh.app/Contents/MacOS/soh"
 ```
 
 Rules:

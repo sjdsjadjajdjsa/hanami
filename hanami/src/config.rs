@@ -19,7 +19,8 @@ pub const DEFAULT: &str = r##"# Hanami settings. Changes show up the next time t
 # Restart Hanami after changing it. On KDE Plasma 6 and GNOME under Wayland,
 # Hanami adds this key to the desktop's own shortcuts once (apps can't grab
 # keys there); change it there afterwards. On other Wayland desktops bind
-# `hanami --toggle` to a key yourself.
+# `hanami --toggle` to a key yourself. On macOS, Alt is Option and Super is
+# Command (Cmd and Option work too): the default is Control+Option+H.
 hotkey = "Ctrl+Alt+H"
 
 # What happens after a game starts: "hide", "keep" or "quit".
@@ -27,9 +28,10 @@ on_launch = "hide"
 
 # Where Hanami looks for installed games. Remove one to stop looking there.
 # Linux: steam, heroic (its Epic, GOG and Amazon games), lutris, and apps
-# (games in your app menu). Windows: steam, epic, gog and heroic. Both:
-# ports (game ports and rewrites, see folders and projects below) and prism
-# (each Minecraft instance in Prism Launcher, PolyMC or MultiMC).
+# (games in your app menu). Windows: steam, epic, gog and heroic. macOS:
+# steam, epic, heroic, and apps (games among your apps). All: ports (game
+# ports and rewrites, see folders and projects below) and prism (each
+# Minecraft instance in Prism Launcher, PolyMC or MultiMC).
 find = ["steam", "heroic", "lutris", "apps", "epic", "gog", "ports", "prism"]
 
 # Games shown at the top of the list, by name.

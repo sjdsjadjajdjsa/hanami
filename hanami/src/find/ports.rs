@@ -254,6 +254,7 @@ struct Shipped {
     label: Option<String>,
     linux: Option<Override>,
     windows: Option<Override>,
+    macos: Option<Override>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -276,7 +277,14 @@ fn read_shipped(path: &Path) -> Option<Game> {
 
 fn parse_shipped(text: &str, dir: &Path) -> Option<Game> {
     let shipped: Shipped = toml::from_str(text).ok()?;
-    let own = if cfg!(windows) { shipped.windows } else { shipped.linux }.unwrap_or_default();
+    let own = if cfg!(windows) {
+        shipped.windows
+    } else if cfg!(target_os = "macos") {
+        shipped.macos
+    } else {
+        shipped.linux
+    }
+    .unwrap_or_default();
     let command = own.command.unwrap_or(shipped.command);
     if shipped.name.trim().is_empty() || command.trim().is_empty() {
         return None;
@@ -332,12 +340,14 @@ mod tests {
         );
         assert_eq!(game.icon, Some(dir.join("icon.png")));
 
-        let per_system = "name = \"X\"\ncommand = \"x\"\nlabel = \"recomp\"\n[linux]\ncommand = \"x.sh\"\n[windows]\ncommand = \"x.exe\"\nargs = [\"-w\"]\n";
+        let per_system = "name = \"X\"\ncommand = \"x\"\nlabel = \"recomp\"\n[linux]\ncommand = \"x.sh\"\n[windows]\ncommand = \"x.exe\"\nargs = [\"-w\"]\n[macos]\ncommand = \"X.app/Contents/MacOS/x\"\n";
         let game = parse_shipped(per_system, dir).unwrap();
         let Launch::Command { program, args, .. } = game.launch else { panic!() };
         assert_eq!(game.label, "recomp");
         if cfg!(windows) {
             assert_eq!((program, args), (dir.join("x.exe"), vec!["-w".to_string()]));
+        } else if cfg!(target_os = "macos") {
+            assert_eq!((program, args), (dir.join("X.app/Contents/MacOS/x"), vec![]));
         } else {
             assert_eq!((program, args), (dir.join("x.sh"), vec![]));
         }

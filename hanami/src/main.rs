@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 use global_hotkey::hotkey::HotKey;
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use slint::winit_030::winit::event::WindowEvent;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 use slint::winit_030::winit::event::{ElementState, MouseButton};
 use slint::winit_030::winit::event_loop::ActiveEventLoop;
 use slint::winit_030::winit::window::{WindowAttributes, WindowId};
@@ -987,7 +987,7 @@ fn connect_panel(panel: &Panel) {
         with_app(|app| app.hide());
         slint::CloseRequestResponse::KeepWindowShown
     });
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let mut held = false;
     let mut frames = Frames::default();
     panel.window().on_winit_window_event(move |window, event| {
@@ -1000,7 +1000,7 @@ fn connect_panel(panel: &Panel) {
         if let WindowEvent::ScaleFactorChanged { .. } = event {
             Timer::single_shot(Duration::ZERO, || with_app(|app| app.fit_icons()));
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if drag_with_key(window, event, &mut held) {
             return EventResult::PreventDefault;
         }
@@ -1054,11 +1054,11 @@ fn wayland(_: &slint::Window) -> bool {
     false
 }
 
-/// Windows has no Alt+drag of its own, so Alt or the Windows key held with the
-/// left button down hands the panel to the system's window dragging, as KDE
-/// and GNOME do.
+/// Windows and macOS have no Alt+drag of their own, so Alt or the Windows
+/// key (Option or Command on a Mac) held with the left button down hands
+/// the panel to the system's window dragging, as KDE and GNOME do.
 /// True when the press was taken and must not reach the panel.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn drag_with_key(window: &slint::Window, event: &WindowEvent, held: &mut bool) -> bool {
     match event {
         WindowEvent::ModifiersChanged(modifiers) => {
@@ -1169,12 +1169,15 @@ fn watch_updates(tray: &Tray, online: bool) {
     });
 }
 
-/// Opens the settings in the user's editor. Windows has none for .toml
-/// files until one is picked, so Notepad stands in.
+/// Opens the settings in the user's editor. Windows and macOS have none for
+/// .toml files until one is picked, so Notepad or the default text editor
+/// (TextEdit, unless changed) stands in.
 fn edit(path: &Path) -> std::io::Result<()> {
     match open::that_detached(path) {
         #[cfg(windows)]
         Err(_) => std::process::Command::new("notepad.exe").arg(path).spawn().map(drop),
+        #[cfg(target_os = "macos")]
+        Err(_) => std::process::Command::new("open").arg("-t").arg(path).spawn().map(drop),
         result => result,
     }
 }
@@ -1358,6 +1361,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut backend = slint::BackendSelector::new()
         .with_winit_window_attributes_hook(window_attributes)
         .with_winit_custom_application_handler(PrepareWindows);
+    // A tray app on macOS: no Dock icon and no menu bar of its own.
+    #[cfg(target_os = "macos")]
+    {
+        use slint::winit_030::winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+        let mut event_loop = slint::winit_030::winit::event_loop::EventLoop::with_user_event();
+        event_loop.with_activation_policy(ActivationPolicy::Accessory);
+        backend = backend.with_winit_event_loop_builder(event_loop);
+    }
     if cfg!(windows) {
         backend = backend.renderer_name(if gpu { "femtovg" } else { "software" }.into());
     }

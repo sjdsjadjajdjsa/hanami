@@ -618,7 +618,8 @@ export component Tray inherits SystemTrayIcon {
     callback report-problem();
 
     icon: @image-url("../../assets/hanami-icon.svg");
-    title: "Hanami";
+    // macOS shows the title as text beside the icon in the menu bar.
+    title: Platform.os == OperatingSystemType.macos ? "" : "Hanami";
     tooltip: "Hanami";
     clicked => { root.open-panel(); }
 

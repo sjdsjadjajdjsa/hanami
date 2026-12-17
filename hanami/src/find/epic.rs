@@ -1,5 +1,5 @@
-//! Games installed through the Epic Games Launcher on Windows, read from
-//! its manifest files; Epic launches them itself.
+//! Games installed through the Epic Games Launcher on Windows and macOS,
+//! read from its manifest files; Epic launches them itself.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -15,7 +15,27 @@ pub fn find() -> Vec<Game> {
     let program_data = std::env::var_os("PROGRAMDATA").map(PathBuf::from).unwrap_or_else(|| r"C:\ProgramData".into());
     // The launcher says where it keeps its data; older installs don't.
     let data = registry_data_path().unwrap_or_else(|| program_data.join(r"Epic\EpicGamesLauncher\Data"));
-    let entries = match std::fs::read_dir(data.join("Manifests")) {
+    read(&data.join("Manifests"), &program_data.join(r"Epic\UnrealEngineLauncher\LauncherInstalled.dat"))
+}
+
+/// The launcher keeps the same files in Application Support on macOS. A
+/// game's icon is its app bundle's.
+#[cfg(target_os = "macos")]
+pub fn find() -> Vec<Game> {
+    let Some(support) = dirs::data_dir() else { return Vec::new() };
+    let epic = support.join("Epic");
+    let mut games =
+        read(&epic.join("EpicGamesLauncher/Data/Manifests"), &epic.join("UnrealEngineLauncher/LauncherInstalled.dat"));
+    for game in &mut games {
+        game.icon = game.icon.take().and_then(|program| desktop::app_bundle(&super::bundle_of(&program)?)?.icon);
+    }
+    games
+}
+
+/// The games in the `manifests` folder that the `installed` list still has.
+#[cfg(any(windows, target_os = "macos"))]
+fn read(manifests: &Path, installed_list: &Path) -> Vec<Game> {
+    let entries = match std::fs::read_dir(manifests) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
         Err(error) => {
@@ -24,15 +44,16 @@ pub fn find() -> Vec<Game> {
         }
     };
     // Manifests of uninstalled games can stay behind; this list is what's really there.
-    let installed = std::fs::read_to_string(program_data.join(r"Epic\UnrealEngineLauncher\LauncherInstalled.dat"))
-        .ok()
-        .and_then(|text| installed(&text));
+    let installed = std::fs::read_to_string(installed_list).ok().and_then(|text| installed(&text));
     entries
         .flatten()
         .map(|entry| entry.path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "item"))
         .filter_map(|path| std::fs::read_to_string(path).ok())
-        .filter_map(|text| from_manifest(&text, installed.as_ref(), Path::is_file))
+        // A Mac game's program may be its .app folder.
+        .filter_map(|text| {
+            from_manifest(&text, installed.as_ref(), if cfg!(windows) { Path::is_file } else { Path::exists })
+        })
         .collect()
 }
 

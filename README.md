@@ -11,7 +11,7 @@
 [![Downloads](https://img.shields.io/github/downloads/sjdsjadjajdjsa/hanami/total?color=f4b6c8&labelColor=17141d)](https://github.com/sjdsjadjajdjsa/hanami/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/sjdsjadjajdjsa/hanami/ci.yml?branch=main&label=ci&labelColor=17141d)](https://github.com/sjdsjadjajdjsa/hanami/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-9b93a3?labelColor=17141d)](LICENSE)
-[![Linux and Windows](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-9b93a3?labelColor=17141d)](#install)
+[![Linux, Windows and macOS beta](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS%20beta-9b93a3?labelColor=17141d)](#install)
 
 **[Download](https://github.com/sjdsjadjajdjsa/hanami/releases/latest)** ·
 [Website](https://hanami.lilygrove.dev) ·
@@ -29,6 +29,10 @@
 
 Hanami lives in the system tray. `Ctrl+Alt+H`, the tray icon or Start and
 Select on a controller opens the panel. Type a few letters, press Enter, play.
+
+> **New: macOS beta.** Hanami now runs on Macs too, from the menu bar, on
+> Apple Silicon and Intel. It is new, so expect rough edges;
+> [what works so far](#macos-beta).
 
 ## Features
 
@@ -70,7 +74,10 @@ Select on a controller opens the panel. Type a few letters, press Enter, play.
   <img alt="Steam and Heroic on Linux and Windows, Epic and GOG on Windows, Lutris and the app menu on Linux, ports and rewrites, Minecraft through Prism, PolyMC or MultiMC, and any program you add" src="docs/images/sources-dark.svg" width="100%">
 </picture>
 
-Known ports and rewrites are listed in [ports.toml](ports.toml).
+Known ports and rewrites are listed in [ports.toml](ports.toml). On macOS
+(beta) Hanami finds Steam, Epic and Heroic games, games among your apps
+(anything in Applications marked as a game), Prism Launcher's Minecraft
+instances and programs you add.
 
 ## Any harness, any model
 
@@ -140,12 +147,34 @@ menu.
 
 </details>
 
+### macOS beta
+
+The Mac download is `hanami-macos-universal.dmg` on the
+[releases page](https://github.com/sjdsjadjajdjsa/hanami/releases/latest),
+from 0.3.0 on. Open the
+disk image and drag Hanami to Applications. It needs macOS 11 or newer, on
+Apple Silicon or Intel. Hanami isn't notarized by Apple, so the first
+start says Apple couldn't check it: open **System Settings, Privacy &
+Security** and click **Open Anyway**. It lives in the menu bar, with no
+Dock icon; the hotkey is Control+Option+H.
+
+Tried on a real Mac: installing from the disk image, the panel, the menu
+bar icon, opening and closing, moving it (hold Option or Command and drag),
+search, and finding games among your apps. Built but not yet tried by hand:
+the hotkey, **Open at login**, adding an app with **+**, a game controller,
+and finding Steam, Epic, Heroic and Prism Launcher games. Not there yet:
+the blur behind the panel, notarization, and Mac names in the known-ports
+list. The
+[guide](GUIDE.md#macos-beta) has the details; please
+[report what you find](https://github.com/sjdsjadjajdjsa/hanami/issues/new/choose).
+
 ## Use
 
 - **Open and close:** `Ctrl+Alt+H`, a click on the tray icon, or
   `hanami --toggle`.
 - **Move it:** on Windows, hold Alt or the Windows key and drag; on Linux,
-  your desktop's own key for moving windows does it.
+  your desktop's own key for moving windows does it; on macOS, hold Option
+  or Command and drag.
 - **Pick a game:** type to search, arrows and Enter, or click.
 - **More for one game:** Tab or right-click: Pin to top, Rename, Hide.
 - **Add a game:** the **+** button.
@@ -157,11 +186,15 @@ menu.
 Needs [Rust](https://rustup.rs). On Linux, also the development packages
 for xkbcommon, fontconfig, Wayland, D-Bus and udev (on Debian and Ubuntu:
 `libxkbcommon-dev libfontconfig1-dev libwayland-dev libdbus-1-dev libudev-dev`).
+On macOS, also Apple's command line tools (`xcode-select --install`).
 
 ```
 cargo build --release
 ./target/release/hanami
 ```
+
+To make the Mac app, `packaging/macos/bundle.sh 0.0.0 dist target/release/hanami`
+writes `dist/Hanami.app` and a disk image ([packaging/README.md](packaging/README.md)).
 
 More in [docs/](docs): [SPEC.md](docs/SPEC.md) says what Hanami does,
 [DESIGN.md](docs/DESIGN.md) how it looks, [ROADMAP.md](docs/ROADMAP.md) what

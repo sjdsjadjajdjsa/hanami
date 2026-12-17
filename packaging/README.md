@@ -10,6 +10,8 @@ is pushed; the tag must match `version` in `hanami/Cargo.toml`.
 | `hanami-x86_64.AppImage` | `linux/appimage.sh` with appimagetool |
 | `hanami-windows-x86_64.zip` | the workflow: exe, README, GUIDE, LICENSE |
 | `hanami-setup-x86_64.exe` | `windows/hanami.iss` with Inno Setup 6 (`iscc`, on the GitHub Windows runners) |
+| `hanami-macos-universal.dmg` | `macos/bundle.sh`: Hanami.app on a disk image |
+| `hanami-macos-universal.zip` | `macos/bundle.sh`: the same Hanami.app, zipped |
 | AUR `hanami-bin` | `aur/hanami-bin/`, published by hand (below) |
 
 ## Linux: AppImage
@@ -52,6 +54,48 @@ On Linux it also compiles under Wine after installing Inno Setup there
 
 `windows/hanami.ico` was made from `assets/hanami-icon.svg` with
 `rsvg-convert` at 16 to 256 px, stored as PNG frames.
+
+## macOS: app bundle (beta)
+
+`macos/bundle.sh VERSION OUT_DIR BINARY...` makes `Hanami.app` and both
+downloads from built binaries. The release builds Hanami for
+`aarch64-apple-darwin` and `x86_64-apple-darwin` with
+`MACOSX_DEPLOYMENT_TARGET=11.0` and passes both; `lipo` joins them into one
+universal program. To make it yourself on a Mac:
+
+    rustup target add aarch64-apple-darwin x86_64-apple-darwin
+    export MACOSX_DEPLOYMENT_TARGET=11.0
+    cargo build --release -p hanami --target aarch64-apple-darwin
+    cargo build --release -p hanami --target x86_64-apple-darwin
+    packaging/macos/bundle.sh 0.3.0 dist target/aarch64-apple-darwin/release/hanami target/x86_64-apple-darwin/release/hanami
+
+(One binary, like a plain `target/release/hanami`, works too and gives an
+app for that kind of Mac only.) It uses only tools that come with macOS:
+
+- `macos/Info.plist`, with the version filled in: bundle id
+  `dev.lilygrove.hanami`, `LSUIElement` so there's no Dock icon (Hanami also
+  asks for that itself, for when the bare program runs), macOS 11 or newer
+- `macos/hanami.icns`, made from `macos/icon.svg` (the tray icon's sakura on
+  the panel's plum, in the rounded square macOS gives apps) at 16 to 1024 px
+  with `iconutil`
+- an ad hoc signature (`codesign --sign -`), which Apple Silicon needs to
+  run the program at all; without an Apple Developer ID the app isn't
+  notarized, so a downloaded copy needs System Settings, Privacy & Security,
+  Open Anyway the first time
+- the disk image opens to a styled window: the app and a link to
+  Applications over `macos/background.png` (and `background@2x.png` for
+  Retina screens), with an arrow, "Drag Hanami to Applications" and what to
+  do when macOS won't open it the first time. `dmgbuild`
+  (`pip install dmgbuild`) lays it out from `macos/dmg-settings.py`; without
+  it the script makes a plain window. The background is drawn by
+  `macos/background.py` (needs `fonttools`, like the README cards) and
+  rendered to PNG at 660 x 400 and 1320 x 800 with resvg, for example
+  `resvg -w 1320 background.svg background@2x.png`. Finder writes the two
+  names under the icons itself, black or white with the system's look, so
+  each sits on a mid-tone pill both read on
+- the zip is made with `ditto` so the signature survives
+
+CI runs the script on every pull request with a stand-in program.
 
 ## Arch Linux: AUR
 
