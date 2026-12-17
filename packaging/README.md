@@ -91,8 +91,8 @@ app for that kind of Mac only.) It uses only tools that come with macOS:
   `macos/background.py` (needs `fonttools`, like the README cards) and
   rendered to PNG at 660 x 440 and 1320 x 880 with resvg, for example
   `resvg -w 1320 background.svg background@2x.png`. Finder writes the two
-  names under the icons itself, black or white with the system's look, so
-  each sits on a mid-tone pill both read on
+  names under the icons itself, in black on a picture background (Dark Mode
+  too), so each sits on a light pill
 - the zip is made with `ditto` so the signature survives
 
 CI runs the script on every pull request with a stand-in program.
