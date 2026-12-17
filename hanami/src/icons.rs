@@ -264,7 +264,7 @@ pub fn svg(data: &[u8], px: u32) -> Option<Pixels> {
 
 fn svg_image(data: &[u8], px: u32) -> Option<DynamicImage> {
     use resvg::tiny_skia::{Pixmap, Transform};
-    let tree = resvg::usvg::Tree::from_data(data, &resvg::usvg::Options::default()).ok()?;
+    let tree = resvg::usvg::Tree::from_data(data, &resvg::usvg::Options::default(), &Default::default()).ok()?;
     let size = tree.size();
     let scale = (px as f32 / size.width()).min(px as f32 / size.height());
     let (width, height) =
