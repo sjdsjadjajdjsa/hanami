@@ -89,7 +89,7 @@ app for that kind of Mac only.) It uses only tools that come with macOS:
   (`pip install dmgbuild`) lays it out from `macos/dmg-settings.py`; without
   it the script makes a plain window. The background is drawn by
   `macos/background.py` (needs `fonttools`, like the README cards) and
-  rendered to PNG at 660 x 400 and 1320 x 800 with resvg, for example
+  rendered to PNG at 660 x 440 and 1320 x 880 with resvg, for example
   `resvg -w 1320 background.svg background@2x.png`. Finder writes the two
   names under the icons itself, black or white with the system's look, so
   each sits on a mid-tone pill both read on

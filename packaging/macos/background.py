@@ -1,7 +1,7 @@
 """Draws the disk image window's background: python3 packaging/macos/background.py > background.svg
 
 Needs fonttools, like the README cards (it uses docs/art.py). The release
-uses the PNGs made from it, background.png (660 x 400) and
+uses the PNGs made from it, background.png (660 x 440) and
 background@2x.png; see packaging/README.md for the command that renders them.
 
 dmg-settings.py puts the two icons at the centres used here. Finder writes
@@ -17,11 +17,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs"))
 from art import LOOKS, text  # noqa: E402
 from banner import PETAL_D  # noqa: E402
 
-W, H = 660, 400
+# Everything sits in the top 400 points; the rest is plum, so a window a
+# little taller than that (title bars differ between macOS versions) never
+# shows an edge.
+W, H = 660, 440
 APP, APPLICATIONS, ICONS_Y = 170, 490, 196
-# Finder writes the name just under a 112 px icon, whose bottom edge is 56 px
-# below its centre; the pill leaves a little room above and below it.
-LABEL_Y, LABEL_W, LABEL_H = ICONS_Y + 74, 124, 24
+# Finder centres the name under a 112 px icon about 74 px below the icon's
+# centre (measured on macOS 26); the pill is centred on that.
+LABEL_Y, LABEL_W, LABEL_H = ICONS_Y + 62, 124, 24
 # 4.7:1 with black text and 4.5:1 with white.
 PILL = "#8a6f81"
 

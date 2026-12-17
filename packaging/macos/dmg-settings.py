@@ -2,8 +2,8 @@
 #
 #   dmgbuild -s dmg-settings.py -D app=Hanami.app -D here=packaging/macos "Hanami 0.3.0" out.dmg
 #
-# A 660 x 400 window with background.png (and background@2x.png for Retina
-# screens) behind the app and a link to Applications, at the places
+# A window showing 660 x 400 points of background.png (background@2x.png on
+# Retina screens) behind the app and a link to Applications, at the places
 # background.py draws the arrow and the name pills for. No toolbar, sidebar
 # or status bar. The mounted disk shows Hanami's icon.
 import os.path
@@ -18,7 +18,9 @@ symlinks = {"Applications": "/Applications"}
 icon = os.path.join(here, "hanami.icns")
 background = os.path.join(here, "background.png")
 
-window_rect = ((200, 140), (660, 400))
+# Finder counts the title bar in this: 400 points of picture and about 32 of
+# title bar. The picture is 440 tall, so a smaller title bar shows more plum.
+window_rect = ((200, 140), (660, 432))
 default_view = "icon-view"
 show_toolbar = False
 show_tab_view = False
