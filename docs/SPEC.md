@@ -2,7 +2,7 @@
 
 Hanami is a game launcher that runs in the system tray and opens a small
 panel listing installed games. Built with Slint (software renderer) in Rust,
-for Linux and Windows.
+for Linux and Windows, with a macOS beta.
 
 ## What v1 does
 

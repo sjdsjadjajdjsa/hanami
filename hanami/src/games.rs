@@ -108,17 +108,22 @@ pub fn readable(program: &Path) -> String {
     if words.is_empty() { "New game".into() } else { words.join(" ") }
 }
 
-/// On Windows, a program's own icon stands in when a game has no picture.
+/// A program's own icon stands in when a game has no picture: an exe's on
+/// Windows, an app's on macOS.
 fn exe_icon(launch: &Launch) -> Option<PathBuf> {
     let Launch::Command { program, dir, .. } = launch else { return None };
-    if !cfg!(windows) || !program.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe")) {
-        return None;
-    }
-    let exe = match (program.is_absolute(), dir) {
+    let has = |extension: &str| program.extension().is_some_and(|ext| ext.eq_ignore_ascii_case(extension));
+    let full = match (program.is_absolute(), dir) {
         (false, Some(dir)) => dir.join(program),
         _ => program.clone(),
     };
-    Some(exe)
+    if cfg!(windows) && has("exe") {
+        return Some(full);
+    }
+    if cfg!(target_os = "macos") && has("app") {
+        return desktop::app_bundle(&full)?.icon;
+    }
+    None
 }
 
 /// A name reduced to its letters and digits, for spotting the same game twice.

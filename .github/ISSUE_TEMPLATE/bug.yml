@@ -33,6 +33,7 @@ body:
         - Linux
         - Windows 11
         - Windows 10
+        - macOS (beta)
     validations:
       required: true
   - type: input

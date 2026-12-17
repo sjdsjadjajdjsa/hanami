@@ -42,11 +42,14 @@ fn name() -> io::Result<Name<'static>> {
 pub fn claim(request: Request, handle: impl Fn(Request) + Send + 'static) -> io::Result<Option<()>> {
     // Asking first works even where a second listener under the same name
     // isn't refused (Wine's named pipes).
-    if let Ok(stream) = Stream::connect(name()?) {
-        send(stream, request)?;
-        return Ok(None);
-    }
-    match ListenerOptions::new().name(name()?).create_sync() {
+    let stale = match Stream::connect(name()?) {
+        Ok(stream) => {
+            send(stream, request)?;
+            return Ok(None);
+        }
+        Err(error) => left_behind(&error),
+    };
+    match ListenerOptions::new().name(name()?).try_overwrite(stale).create_sync() {
         Ok(listener) => {
             std::thread::spawn(move || {
                 for connection in listener.incoming().flatten() {
@@ -87,6 +90,14 @@ pub fn quit_running() -> io::Result<bool> {
 fn send(mut stream: Stream, request: Request) -> io::Result<()> {
     allow_focus();
     stream.write_all(format!("{}\n", request.word()).as_bytes())
+}
+
+/// On macOS the name is a socket file, which a copy that crashed or was
+/// killed leaves behind; nothing answers there, so the file can go.
+/// (Linux names live in the abstract namespace and vanish with their copy;
+/// Windows pipes too.)
+fn left_behind(error: &io::Error) -> bool {
+    cfg!(target_os = "macos") && error.kind() == io::ErrorKind::ConnectionRefused
 }
 
 /// Another copy holds the name. Windows reports that as "access denied".

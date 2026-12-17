@@ -3,7 +3,7 @@
 
 #[cfg(target_os = "linux")]
 mod apps;
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 mod epic;
 #[cfg(any(windows, test))]
 mod gog;
@@ -12,6 +12,8 @@ mod heroic;
 mod icon_theme;
 #[cfg(target_os = "linux")]
 mod lutris;
+#[cfg(target_os = "macos")]
+mod mac_apps;
 mod ports;
 mod prism;
 mod steam;
@@ -84,13 +86,21 @@ pub fn games(source: Source, config: &Config) -> Vec<Game> {
         Source::Lutris => lutris::find(),
         #[cfg(target_os = "linux")]
         Source::Apps => apps::find(),
-        #[cfg(windows)]
+        #[cfg(target_os = "macos")]
+        Source::Apps => mac_apps::find(),
+        #[cfg(any(windows, target_os = "macos"))]
         Source::Epic => epic::find(),
         #[cfg(windows)]
         Source::Gog => gog::find(),
         #[allow(unreachable_patterns)]
         _ => Vec::new(),
     }
+}
+
+/// The app bundle (`Something.app`) that `path` is or lies in, on macOS.
+#[cfg(any(target_os = "macos", test))]
+fn bundle_of(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    path.ancestors().find(|dir| dir.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("app"))).map(Into::into)
 }
 
 /// `%`-encodes everything but letters, digits and `-._~`, for building URLs.
@@ -105,6 +115,15 @@ fn encode(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn programs_inside_app_bundles_lead_to_the_bundle() {
+        use std::path::Path;
+        let app = Path::new("/Applications/Prism Launcher.app");
+        assert_eq!(super::bundle_of(&app.join("Contents/MacOS/prismlauncher")).as_deref(), Some(app));
+        assert_eq!(super::bundle_of(app).as_deref(), Some(app));
+        assert_eq!(super::bundle_of(Path::new("/usr/bin/prismlauncher")), None);
+    }
+
     #[test]
     fn encode_keeps_safe_characters_only() {
         assert_eq!(super::encode("Fortnite:a b/c"), "Fortnite%3Aa%20b%2Fc");

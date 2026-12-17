@@ -1,6 +1,7 @@
 //! Starting a game so that it outlives Hanami.
 
 use std::io;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::games::Launch;
@@ -9,13 +10,8 @@ pub fn start(launch: &Launch) -> Result<(), String> {
     match launch {
         Launch::Open(link) => open_link(link),
         Launch::Command { program, args, dir, env } => {
-            let mut command = Command::new(program);
-            command
-                .args(args)
-                .envs(env.iter().cloned())
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null());
+            let mut command = command(program, args, dir.as_deref());
+            command.envs(env.iter().cloned()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
             if let Some(dir) = dir {
                 command.current_dir(dir);
             }
@@ -31,6 +27,27 @@ pub fn start(launch: &Launch) -> Result<(), String> {
             Ok(())
         }
     }
+}
+
+/// The program with its arguments. On macOS an app (a `.app` folder, as the
+/// **+** button picks one) is started the way Finder starts it, with `open`;
+/// its `dir` and `env` then don't reach it.
+fn command(program: &Path, args: &[String], dir: Option<&Path>) -> Command {
+    let app = match dir {
+        Some(dir) if program.is_relative() => dir.join(program),
+        _ => program.to_path_buf(),
+    };
+    if cfg!(target_os = "macos") && app.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("app")) && app.is_dir() {
+        let mut open = Command::new("/usr/bin/open");
+        open.arg("-a").arg(app);
+        if !args.is_empty() {
+            open.arg("--args").args(args);
+        }
+        return open;
+    }
+    let mut command = Command::new(program);
+    command.args(args);
+    command
 }
 
 /// xdg-open in a KDE session started without `KDE_SESSION_VERSION` falls back
@@ -167,6 +184,29 @@ mod tests {
             env: Vec::new(),
         };
         assert_eq!(start(&launch), Err("program or folder not found".into()));
+    }
+
+    #[test]
+    fn apps_start_through_open_on_macos() {
+        let dir = std::env::temp_dir().join(format!("hanami-launch-app-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("Celeste.app")).unwrap();
+        let args = vec!["-windowed".to_string()];
+        let words = |command: &Command| -> Vec<String> {
+            std::iter::once(command.get_program())
+                .chain(command.get_args())
+                .map(|word| word.to_string_lossy().into_owned())
+                .collect()
+        };
+        let app = dir.join("Celeste.app").to_string_lossy().into_owned();
+        let started = words(&command(Path::new("Celeste.app"), &args, Some(&dir)));
+        if cfg!(target_os = "macos") {
+            assert_eq!(started, ["/usr/bin/open", "-a", app.as_str(), "--args", "-windowed"]);
+            assert_eq!(words(&command(&dir.join("Celeste.app"), &[], None)), ["/usr/bin/open", "-a", app.as_str()]);
+        } else {
+            assert_eq!(started, ["Celeste.app", "-windowed"]);
+        }
+        assert_eq!(words(&command(Path::new("/bin/sh"), &args, None)), ["/bin/sh", "-windowed"]);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(unix)]

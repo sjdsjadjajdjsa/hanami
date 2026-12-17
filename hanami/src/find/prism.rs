@@ -55,7 +55,7 @@ pub fn find(config: &Config) -> Vec<Game> {
                 dir: None,
                 env: Vec::new(),
             },
-            icon: (!root.icon.is_empty()).then(|| PathBuf::from(root.icon)),
+            icon: (!root.icon.is_empty()).then(|| PathBuf::from(root.icon)).or_else(|| app_icon(&root.program)),
             group: None,
         }];
         for (id, mut game) in found {
@@ -81,6 +81,17 @@ pub fn find(config: &Config) -> Vec<Game> {
         game.icon.take_if(|icon| icon.is_relative());
     }
     games
+}
+
+/// On macOS, the icon of the app the launcher's program sits in.
+#[cfg(target_os = "macos")]
+fn app_icon(program: &Path) -> Option<PathBuf> {
+    desktop::app_bundle(&super::bundle_of(program)?)?.icon
+}
+
+#[cfg(not(target_os = "macos"))]
+fn app_icon(_program: &Path) -> Option<PathBuf> {
+    None
 }
 
 /// The launcher's row: "Prism Launcher", "Prism Launcher (Flatpak)".
@@ -213,6 +224,21 @@ fn installed() -> Vec<Root> {
             .find(|exe| exe.is_file())
             .unwrap_or_else(|| "prismlauncher.exe".into());
         roots.push(root("Prism", data.join("PrismLauncher"), "prismlauncher.cfg", program, &[], ""));
+        return roots;
+    }
+    if cfg!(target_os = "macos") {
+        // Data in Application Support; the program inside the app, in
+        // /Applications or ~/Applications.
+        let home = dirs::home_dir().unwrap_or_default();
+        let app = |bundle: &str, exe: &str| {
+            let inside = |folder: PathBuf| folder.join(bundle).join("Contents/MacOS").join(exe);
+            Some(inside(home.join("Applications")))
+                .filter(|program| program.is_file())
+                .unwrap_or_else(|| inside(PathBuf::from("/Applications")))
+        };
+        let prism = app("Prism Launcher.app", "prismlauncher");
+        roots.push(root("Prism", data.join("PrismLauncher"), "prismlauncher.cfg", prism, &[], ""));
+        roots.push(root("PolyMC", data.join("PolyMC"), "polymc.cfg", app("PolyMC.app", "polymc"), &[], ""));
         return roots;
     }
     let flatpak = dirs::home_dir().unwrap_or_default().join(".var/app");

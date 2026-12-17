@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]
+        os: [ubuntu-24.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -42,3 +42,13 @@ jobs:
           New-Item -ItemType File dist/hanami/hanami.exe | Out-Null
           iscc /Q "/DSource=$env:GITHUB_WORKSPACE\dist\hanami" packaging\windows\hanami.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Like the installer script: the app bundle and disk image are otherwise
+      # only made when a release is tagged; a stand-in program checks them.
+      - name: App bundle script
+        if: runner.os == 'macOS'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmg"
+          "$RUNNER_TEMP/dmg/bin/pip" install --quiet dmgbuild==1.6.5
+          cp /usr/bin/true stand-in
+          DMGBUILD="$RUNNER_TEMP/dmg/bin/dmgbuild" packaging/macos/bundle.sh 0.0.0 dist stand-in
+          test -f dist/hanami-macos-universal.dmg -a -f dist/hanami-macos-universal.zip

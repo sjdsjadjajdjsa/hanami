@@ -1,6 +1,7 @@
 //! Desktop glue the toolkit doesn't provide: blur behind the panel on KWin
-//! (X11 and Wayland) and Windows 11, keeping the panel out of the taskbar, focusing it, and
-//! finding where to open it. Each function quietly does nothing where it has
+//! (X11 and Wayland) and Windows 11, keeping the panel out of the taskbar
+//! (and on the Space in use on macOS), focusing it, and finding where to
+//! open it. Each function quietly does nothing where it has
 //! no support, so callers never need platform checks.
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -95,6 +96,31 @@ pub fn blur_behind(
 /// height. None elsewhere, or when the file has no icon.
 pub fn exe_icon(path: &std::path::Path, px: u32) -> Option<(u32, u32, Vec<u8>)> {
     imp::exe_icon(path, px)
+}
+
+/// What a macOS app bundle (a `.app` folder) says about itself in its
+/// Info.plist.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppBundle {
+    /// `CFBundleIdentifier`, like `com.valvesoftware.steam`.
+    pub id: Option<String>,
+    /// `LSApplicationCategoryType`, like `public.app-category.games`.
+    pub category: Option<String>,
+    /// The `.icns` file in its Resources that `CFBundleIconFile` names. Apps
+    /// whose icon only sits in an asset catalog have none.
+    pub icon: Option<std::path::PathBuf>,
+}
+
+/// Reads the Info.plist of the app bundle at `path`, XML or binary. None on
+/// other systems, or when it has no readable Info.plist.
+pub fn app_bundle(path: &std::path::Path) -> Option<AppBundle> {
+    #[cfg(target_os = "macos")]
+    return imp::app_bundle(path);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = path;
+        None
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -672,7 +698,140 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(target_os = "macos")]
+mod imp {
+    use std::path::Path;
+
+    use objc2::rc::{Retained, autoreleasepool};
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2::{ClassType, MainThreadMarker, msg_send};
+    use objc2_app_kit::{NSEvent, NSScreen, NSView, NSWindow, NSWindowCollectionBehavior};
+    use objc2_foundation::{
+        NSData, NSDictionary, NSPoint, NSPropertyListReadOptions, NSPropertyListSerialization, NSRect, NSString,
+    };
+    use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawWindowHandle};
+
+    /// Any thread may call this: Foundation's property list reading is
+    /// thread-safe, and the pool drains what it leaves behind.
+    pub fn app_bundle(path: &Path) -> Option<super::AppBundle> {
+        let data = std::fs::read(path.join("Contents/Info.plist")).ok()?;
+        autoreleasepool(|_| {
+            let data = NSData::with_bytes(&data);
+            // SAFETY: a null format pointer is allowed; the result is
+            // checked to be a dictionary before it is used as one.
+            let plist = unsafe {
+                NSPropertyListSerialization::propertyListWithData_options_format_error(
+                    &data,
+                    NSPropertyListReadOptions::Immutable,
+                    std::ptr::null_mut(),
+                )
+            }
+            .ok()?;
+            // SAFETY: `isKindOfClass:` takes a class and returns a BOOL.
+            let is_dictionary: Bool =
+                unsafe { msg_send![&*plist, isKindOfClass: NSDictionary::<AnyObject, AnyObject>::class()] };
+            if !is_dictionary.as_bool() {
+                return None;
+            }
+            // SAFETY: it is a dictionary; its keys and values are only used
+            // after `downcast` checks them.
+            let info = unsafe { Retained::cast_unchecked::<NSDictionary<AnyObject, AnyObject>>(plist) };
+            let text = |key: &str| {
+                let value = info.objectForKey(&NSString::from_str(key))?.downcast::<NSString>().ok()?;
+                Some(value.to_string()).filter(|text| !text.trim().is_empty())
+            };
+            let icon = text("CFBundleIconFile").and_then(|name| {
+                let file = if name.to_ascii_lowercase().ends_with(".icns") { name } else { format!("{name}.icns") };
+                Some(path.join("Contents/Resources").join(file)).filter(|icon| icon.is_file())
+            });
+            Some(super::AppBundle { id: text("CFBundleIdentifier"), category: text("LSApplicationCategoryType"), icon })
+        })
+    }
+
+    pub fn centre_on_pointer(width: u32, height: u32, scale: f32) -> Option<(i32, i32)> {
+        let mtm = MainThreadMarker::new()?;
+        let screens: Vec<(NSRect, NSRect)> =
+            NSScreen::screens(mtm).iter().map(|screen| (screen.frame(), screen.visibleFrame())).collect();
+        let (x, y) = centred(NSEvent::mouseLocation(), &screens, f64::from(width), f64::from(height))?;
+        // winit turns the position back into points with the window's scale.
+        let scale = f64::from(scale);
+        Some(((x * scale).round() as i32, (y * scale).round() as i32))
+    }
+
+    /// The top-left corner, in points from the top-left of the main screen
+    /// (where winit measures from), that centres a `width` x `height` window
+    /// in the part of the screen under `mouse` that the menu bar and the Dock
+    /// leave free. `screens` holds each screen's frame and visible frame in
+    /// AppKit's coordinates, which start at the bottom-left of the main
+    /// screen, the first one.
+    pub(super) fn centred(mouse: NSPoint, screens: &[(NSRect, NSRect)], width: f64, height: f64) -> Option<(f64, f64)> {
+        let main_height = screens.first()?.0.size.height;
+        let under = |frame: &NSRect| {
+            (frame.origin.x..=frame.origin.x + frame.size.width).contains(&mouse.x)
+                && (frame.origin.y..=frame.origin.y + frame.size.height).contains(&mouse.y)
+        };
+        let (_, free) = screens.iter().find(|(frame, _)| under(frame)).unwrap_or(&screens[0]);
+        let left = free.origin.x + (free.size.width - width) / 2.0;
+        let bottom = free.origin.y + (free.size.height - height) / 2.0;
+        Some((left, main_height - bottom - height))
+    }
+
+    fn ns_window(window: &(impl HasWindowHandle + ?Sized)) -> Option<Retained<NSWindow>> {
+        let RawWindowHandle::AppKit(handle) = window.window_handle().ok()?.as_raw() else { return None };
+        // SAFETY: the handle's view belongs to a live window for as long as
+        // the handle is borrowed, and window handles are only used on the
+        // main thread.
+        let view = unsafe { handle.ns_view.cast::<NSView>().as_ref() };
+        view.window()
+    }
+
+    /// The panel opens on the Space in use, over full-screen apps too, and
+    /// stays out of Mission Control and the Cmd+` window cycle. It has no
+    /// Dock icon: Hanami runs as an accessory app.
+    pub fn prepare(window: &(impl HasWindowHandle + HasDisplayHandle + ?Sized), _id: u64) -> bool {
+        let Some(window) = ns_window(window) else { return false };
+        window.setCollectionBehavior(
+            NSWindowCollectionBehavior::MoveToActiveSpace
+                | NSWindowCollectionBehavior::FullScreenAuxiliary
+                | NSWindowCollectionBehavior::Transient
+                | NSWindowCollectionBehavior::IgnoresCycle,
+        );
+        true
+    }
+
+    pub fn forget(_id: u64) {}
+
+    // winit's focus_window activates the app and makes the panel key.
+    pub fn activate(_window: &(impl HasWindowHandle + ?Sized)) -> bool {
+        false
+    }
+
+    pub fn opengl_works() -> bool {
+        true
+    }
+
+    pub fn exe_icon(_path: &std::path::Path, _px: u32) -> Option<(u32, u32, Vec<u8>)> {
+        None
+    }
+
+    pub fn cut_corners(_window: &(impl HasWindowHandle + ?Sized), _width: u32, _height: u32, _radius: u32) -> bool {
+        false
+    }
+
+    pub fn blur_behind(
+        _window: &(impl HasWindowHandle + HasDisplayHandle + ?Sized),
+        _id: u64,
+        _width: u32,
+        _height: u32,
+        _radius: u32,
+        _scale: f32,
+        _dark: bool,
+    ) -> bool {
+        false
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 mod imp {
     use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
@@ -734,6 +893,53 @@ mod tests {
     fn radius_is_clamped_to_the_window() {
         let region = rounded_region(20, 10, 16);
         assert!(region.chunks(4).all(|r| r[0] + r[2] <= 20 && r[1] + r[3] <= 10));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_panel_centres_on_the_screen_under_the_mouse() {
+        use objc2_foundation::{NSPoint, NSRect, NSSize};
+        let rect = |x, y, w, h| NSRect::new(NSPoint::new(x, y), NSSize::new(w, h));
+        // A 1440x900 main screen with a 25 pt menu bar and a 70 pt Dock, and
+        // a 1920x1080 screen to its right whose bottom lines up with it.
+        let screens = [
+            (rect(0.0, 0.0, 1440.0, 900.0), rect(0.0, 70.0, 1440.0, 805.0)),
+            (rect(1440.0, 0.0, 1920.0, 1080.0), rect(1440.0, 0.0, 1920.0, 1080.0)),
+        ];
+        let centred = |x, y| super::imp::centred(NSPoint::new(x, y), &screens, 340.0, 440.0);
+        assert_eq!(centred(100.0, 100.0), Some((550.0, 207.5)));
+        assert_eq!(centred(2000.0, 1000.0), Some((2230.0, 140.0)), "its top is 180 pt above the main screen's");
+        assert_eq!(centred(-500.0, -500.0), Some((550.0, 207.5)), "nowhere: the main screen");
+        assert_eq!(super::imp::centred(NSPoint::new(0.0, 0.0), &[], 340.0, 440.0), None);
+    }
+
+    #[test]
+    fn app_bundles_are_read_on_macos_only() {
+        let app = std::env::temp_dir().join(format!("hanami-bundle-{}/Celeste.app", std::process::id()));
+        std::fs::create_dir_all(app.join("Contents/Resources")).unwrap();
+        std::fs::write(
+            app.join("Contents/Info.plist"),
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.mattmakesgames.celeste</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+<key>CFBundleIconFile</key><string>Celeste</string>
+</dict></plist>"#,
+        )
+        .unwrap();
+        std::fs::write(app.join("Contents/Resources/Celeste.icns"), "").unwrap();
+        let read = super::app_bundle(&app);
+        if cfg!(target_os = "macos") {
+            let read = read.unwrap();
+            assert_eq!(read.id.as_deref(), Some("com.mattmakesgames.celeste"));
+            assert_eq!(read.category.as_deref(), Some("public.app-category.games"));
+            assert_eq!(read.icon, Some(app.join("Contents/Resources/Celeste.icns")));
+            std::fs::write(app.join("Contents/Info.plist"), "<plist><array/></plist>").unwrap();
+            assert_eq!(super::app_bundle(&app), None, "not a dictionary");
+        } else {
+            assert_eq!(read, None);
+        }
+        std::fs::remove_dir_all(app.parent().unwrap()).unwrap();
     }
 
     #[test]

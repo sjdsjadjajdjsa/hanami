@@ -240,6 +240,7 @@ fn load(path: &Path, px: u32) -> Option<DynamicImage> {
     if extension == "svg" || extension == "svgz" {
         return svg_image(&data, px);
     }
+    let data = if extension == "icns" { icns_png(&data, px)?.to_vec() } else { data };
     let mut reader = ImageReader::new(std::io::Cursor::new(data)).with_guessed_format().ok()?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(4096);
@@ -247,6 +248,32 @@ fn load(path: &Path, px: u32) -> Option<DynamicImage> {
     limits.max_alloc = Some(64 << 20);
     reader.limits(limits);
     reader.decode().ok()
+}
+
+/// The best PNG in a macOS `.icns` icon for `px` pixels: the smallest at
+/// least that big, or else the biggest. Icons made since OS X 10.7 keep
+/// every size from 32 px up as a PNG; older run-length and JPEG 2000
+/// pictures are passed over.
+fn icns_png(data: &[u8], px: u32) -> Option<&[u8]> {
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+    if data.get(..4)? != b"icns" {
+        return None;
+    }
+    let mut pngs = Vec::new();
+    let mut at = 8;
+    while let Some(header) = data.get(at..at + 8) {
+        let length = u32::from_be_bytes(header[4..8].try_into().ok()?) as usize;
+        let Some(body) = data.get(at + 8..at + length.max(8)) else { break };
+        // The PNG header says how big it is: width at 16, height at 20.
+        if body.starts_with(PNG)
+            && let Some(width) = body.get(16..20).and_then(|bytes| bytes.try_into().ok()).map(u32::from_be_bytes)
+        {
+            pngs.push((width, body));
+        }
+        at += length.max(8);
+    }
+    let big_enough = pngs.iter().filter(|(width, _)| *width >= px).min_by_key(|(width, _)| *width);
+    big_enough.or_else(|| pngs.iter().max_by_key(|(width, _)| *width)).map(|(_, body)| *body)
 }
 
 /// A picture already in memory, for the sample games `hanami --snapshot` draws.
@@ -293,6 +320,31 @@ mod tests {
             std::env::temp_dir().join(format!("hanami-icons-{}-{:?}", std::process::id(), std::thread::current().id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn icns_icons_give_the_png_that_fits() {
+        let encoded = |width: u32| {
+            let mut bytes = Vec::new();
+            let mut encoder = png::Encoder::new(&mut bytes, width, width);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.write_header().unwrap().write_image_data(&vec![255; (width * width * 4) as usize]).unwrap();
+            bytes
+        };
+        let chunk = |kind: &[u8], body: &[u8]| [kind, &(body.len() as u32 + 8).to_be_bytes(), body].concat();
+        let body = [chunk(b"is32", &[0; 20]), chunk(b"ic12", &encoded(64)), chunk(b"ic07", &encoded(128))].concat();
+        let icns = [b"icns".as_slice(), &(body.len() as u32 + 8).to_be_bytes(), &body].concat();
+        let width = |px| image::load_from_memory(icns_png(&icns, px).unwrap()).unwrap().width();
+        assert_eq!(width(24), 64);
+        assert_eq!(width(96), 128);
+        assert_eq!(width(512), 128, "none big enough: the biggest");
+        assert_eq!(icns_png(b"icnx\0\0\0\x08", 24), None);
+        assert_eq!(icns_png(&icns[..40], 24), None, "cut short");
+
+        let path = dir().join("Game.icns");
+        std::fs::write(&path, &icns).unwrap();
+        let picture = decode(&path, 48).unwrap();
+        assert_eq!((picture.width(), picture.height()), (48, 48));
     }
 
     fn png(path: &Path, width: u32, height: u32) {

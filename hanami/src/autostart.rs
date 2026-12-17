@@ -1,6 +1,6 @@
 //! Opening Hanami in the tray at login: a desktop entry in the autostart
 //! folder on Linux, the Run key on Windows (the same one the installer's
-//! tick box sets, so both agree).
+//! tick box sets, so both agree), a launch agent on macOS.
 
 use std::path::PathBuf;
 
@@ -183,14 +183,82 @@ mod platform {
     }
 }
 
+/// A launch agent in ~/Library/LaunchAgents that starts the program inside
+/// Hanami.app (or wherever it runs from) with `--hidden` at login. It takes
+/// effect at the next login; System Settings lists it under Login Items,
+/// "Allow in the Background", where it can be switched off too.
 #[cfg(target_vendor = "apple")]
 mod platform {
-    pub fn enabled() -> bool {
-        false
+    use super::program;
+    use std::path::{Path, PathBuf};
+
+    const LABEL: &str = "dev.lilygrove.hanami";
+
+    fn agent() -> Option<PathBuf> {
+        dirs::home_dir().map(|home| home.join("Library/LaunchAgents").join(format!("{LABEL}.plist")))
     }
 
-    pub fn set(_on: bool) -> Result<(), String> {
-        Err("Opening at login isn't set up for macOS yet.".into())
+    pub fn enabled() -> bool {
+        agent().is_some_and(|path| path.is_file())
+    }
+
+    pub fn set(on: bool) -> Result<(), String> {
+        let path = agent().ok_or("no home folder")?;
+        if !on {
+            return match std::fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    Err(format!("Couldn't remove {}: {e}", path.display()))
+                }
+                _ => Ok(()),
+            };
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+        }
+        crate::config::write_atomic(&path, &plist(&program()?))
+    }
+
+    fn plist(program: &Path) -> String {
+        let escaped = program
+            .to_string_lossy()
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('"', "&quot;");
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>{LABEL}</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>{escaped}</string>
+		<string>--hidden</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>
+"#
+        )
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::plist;
+        use std::path::Path;
+
+        #[test]
+        fn the_agent_starts_hanami_hidden_with_its_path_escaped() {
+            let text = plist(Path::new("/Applications/Hanami & Co.app/Contents/MacOS/hanami"));
+            assert!(text.contains("<string>/Applications/Hanami &amp; Co.app/Contents/MacOS/hanami</string>"));
+            assert!(text.contains("<string>--hidden</string>"));
+            assert!(text.contains("<key>RunAtLoad</key>\n\t<true/>"));
+        }
     }
 }
 

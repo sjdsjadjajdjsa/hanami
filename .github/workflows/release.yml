@@ -1,8 +1,9 @@
 name: release
 
 # Push a tag like v0.1.0 and this builds Hanami for Linux (tar.gz and
-# AppImage) and Windows (installer and zip) and puts the downloads on the
-# GitHub release for that tag. The tag must match the version in
+# AppImage), Windows (installer and zip) and macOS (disk image and zip, one
+# app for Apple Silicon and Intel) and puts the downloads on the GitHub
+# release for that tag. The tag must match the version in
 # hanami/Cargo.toml: the installer and the update check both use it.
 on:
   push:
@@ -29,6 +30,10 @@ jobs:
             assets: |
               hanami-windows-x86_64.zip
               hanami-setup-x86_64.exe
+          - os: macos-latest
+            assets: |
+              hanami-macos-universal.dmg
+              hanami-macos-universal.zip
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     env:
@@ -46,6 +51,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           toolchain: stable
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Check the tag against Cargo.toml
         shell: bash
@@ -56,6 +62,15 @@ jobs:
             exit 1
           fi
       - run: cargo build --release --package hanami
+        if: runner.os != 'macOS'
+      # Both Mac processors, made into one universal program by bundle.sh.
+      - name: Build (macOS)
+        if: runner.os == 'macOS'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          cargo build --release --package hanami --target aarch64-apple-darwin
+          cargo build --release --package hanami --target x86_64-apple-darwin
       - name: Pack (Linux)
         if: runner.os == 'Linux'
         run: |
@@ -74,6 +89,14 @@ jobs:
           $version = $env:TAG.TrimStart("v")
           iscc /Q "/DVersion=$version" "/DSource=$env:GITHUB_WORKSPACE\dist\hanami" packaging\windows\hanami.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Pack (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmg"
+          "$RUNNER_TEMP/dmg/bin/pip" install --quiet dmgbuild==1.6.5
+          export DMGBUILD="$RUNNER_TEMP/dmg/bin/dmgbuild"
+          packaging/macos/bundle.sh "${TAG#v}" . target/aarch64-apple-darwin/release/hanami target/x86_64-apple-darwin/release/hanami
+          Hanami.app/Contents/MacOS/hanami --help
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}
@@ -123,8 +146,9 @@ jobs:
             echo "|---|---|---|"
             echo "| **Linux** | [hanami-x86_64.AppImage]($url/hanami-x86_64.AppImage) | Mark it executable and run it. Ubuntu 22.04, Fedora 36 or newer. |"
             echo "| **Windows** | [hanami-setup-x86_64.exe]($url/hanami-setup-x86_64.exe) | Installs for your user, no admin rights. Unsigned: More info, then Run anyway. |"
+            echo "| **macOS** (beta) | [hanami-macos-universal.dmg]($url/hanami-macos-universal.dmg) | Drag Hanami to Applications. macOS 11 or newer, Apple Silicon and Intel. Not notarized: the first time, System Settings, Privacy & Security, Open Anyway. |"
             echo
-            echo "Without an installer: [hanami-linux-x86_64.tar.gz]($url/hanami-linux-x86_64.tar.gz), [hanami-windows-x86_64.zip]($url/hanami-windows-x86_64.zip)."
+            echo "Without an installer: [hanami-linux-x86_64.tar.gz]($url/hanami-linux-x86_64.tar.gz), [hanami-windows-x86_64.zip]($url/hanami-windows-x86_64.zip), [hanami-macos-universal.zip]($url/hanami-macos-universal.zip)."
             echo
             echo "## Check a download"
             echo

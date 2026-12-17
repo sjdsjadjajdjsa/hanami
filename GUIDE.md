@@ -1,6 +1,6 @@
 # Hanami guide
 
-Hanami is a game launcher for Linux and Windows
+Hanami is a game launcher for Linux and Windows, with a macOS beta
 (<https://github.com/sjdsjadjajdjsa/hanami>, free software under the GPL).
 It runs in the system tray and opens a small panel that lists the installed
 games. Picking a game starts it and hides the panel.
@@ -29,6 +29,14 @@ Downloads are at <https://github.com/sjdsjadjajdjsa/hanami/releases/latest>.
   you played.
 - **Windows, portable:** `hanami-windows-x86_64.zip`. Unpack it anywhere and
   run `hanami.exe`.
+- **macOS (beta):** `hanami-macos-universal.dmg`, from 0.3.0 on. Open
+  the disk image and drag Hanami to Applications. It needs macOS 11 or
+  newer and runs on Apple Silicon and Intel Macs. Hanami isn't notarized by
+  Apple, so the first start says Apple couldn't check it: open **System
+  Settings, Privacy & Security**, scroll down and click **Open Anyway** next
+  to Hanami. It lives in the menu bar and has no Dock icon.
+  `hanami-macos-universal.zip` holds the same app without the disk image.
+  To remove it, quit it from the menu bar and drag it to the Bin.
 
 **Updates.** When `online = true` (the default), Hanami asks GitHub at most
 once a day whether a newer release is out. If there is one, the tray menu
@@ -37,14 +45,16 @@ and the panel says "Hanami X.Y.Z is out. Get it from the tray menu." once.
 Hanami never downloads or installs anything by itself; you install the new
 version the same way as the first one. The check remembers the newest
 version it saw in `~/.cache/hanami/latest` (Windows:
-`%LOCALAPPDATA%\hanami\latest`). `online = false` turns the check off.
+`%LOCALAPPDATA%\hanami\latest`, macOS: `~/Library/Caches/hanami/latest`). `online = false` turns the check off.
 
 ## Opening and closing
 
-- **Hotkey:** `Ctrl+Alt+H` by default. Press it again to close.
+- **Hotkey:** `Ctrl+Alt+H` by default (Control+Option+H on a Mac). Press it
+  again to close.
 - **Tray icon:** click to open or close. Right-click for Open, Edit
   settings, Open at login, Report a problem, Quit, and "Get Hanami X.Y.Z" when a newer
-  version is out.
+  version is out. On macOS the icon is in the menu bar, and a click opens
+  that menu, as menu bar icons do there; pick Open.
 - **Command:** `hanami --toggle` opens or closes it. On Wayland, apps can't
   grab keys themselves: on KDE Plasma 6 and GNOME, Hanami adds its hotkey to
   the desktop's own keyboard shortcuts the first time it runs (it shows up
@@ -85,7 +95,8 @@ version it saw in `~/.cache/hanami/latest` (Windows:
   Searching from the whole list finds the instances too, marked "in Prism
   Launcher".
 - **Add a game:** the **+** button opens the file picker. Pick the game's
-  program (or an AppImage, a script, or on Windows a shortcut); Hanami adds it
+  program (or an AppImage, a script, on Windows a shortcut, or on macOS an
+  app); Hanami adds it
   to the settings and lets you name it right away.
 - **New finds:** when Hanami finds ports, rewrites or a Minecraft launcher by itself, they show
   at the top marked "new", under "Found 2 new games" with **Keep** and
@@ -93,7 +104,8 @@ version it saw in `~/.cache/hanami/latest` (Windows:
   Tab). Playing, pinning or renaming a new game keeps it.
 - **Moving the panel:** on Windows, hold Alt or the Windows key and drag it.
   On Linux your desktop does this itself, with the key it uses for moving
-  windows (on KDE Plasma 6 and GNOME, the Windows key).
+  windows (on KDE Plasma 6 and GNOME, the Windows key). On macOS, hold
+  Option or Command and drag it.
 - Problems (a typo in the settings, a game that won't start) show as one
   line at the bottom for a few seconds.
 - The **?** button copies a prompt with this guide, for an AI assistant.
@@ -101,8 +113,9 @@ version it saw in `~/.cache/hanami/latest` (Windows:
 Pins, names, hidden and added games are saved in the settings file (as
 `favourites`, `rename`, `hide` and `[[game]]`), keeping its comments and
 layout. When each game was last played and which new finds were kept are
-kept apart, in `~/.local/share/hanami/state.toml` on Linux and
-`%LOCALAPPDATA%\hanami\state.toml` on Windows. Deleting that file only
+kept apart, in `~/.local/share/hanami/state.toml` on Linux,
+`%LOCALAPPDATA%\hanami\state.toml` on Windows and
+`~/Library/Application Support/hanami/state.toml` on macOS. Deleting that file only
 forgets the play order and asks about new finds again.
 
 ## Game controller
@@ -144,14 +157,14 @@ it a moment later:
 
 | Name in settings | What it finds | Systems |
 |---|---|---|
-| `steam` | installed Steam games, without Proton and runtimes | Linux, Windows |
-| `heroic` | Heroic's Epic, GOG and Amazon games and programs added to Heroic (native and Flatpak) | Linux, Windows |
+| `steam` | installed Steam games, without Proton and runtimes | Linux, Windows, macOS |
+| `heroic` | Heroic's Epic, GOG and Amazon games and programs added to Heroic (native and Flatpak) | Linux, Windows, macOS |
 | `lutris` | installed Lutris games, except those in Lutris's hidden category | Linux |
-| `apps` | games in the app menu (desktop entries in the Game category that aren't also Utility); Steam, Heroic, Lutris, Prism Launcher, PolyMC and MultiMC themselves are left out because their games are found directly (add a launcher as a `[[game]]` to keep a row for it) | Linux |
-| `epic` | Epic Games Launcher games (not DLC, engine tools or uninstalled leftovers) | Windows |
+| `apps` | games in the app menu (desktop entries in the Game category that aren't also Utility); Steam, Heroic, Lutris, Prism Launcher, PolyMC and MultiMC themselves are left out because their games are found directly (add a launcher as a `[[game]]` to keep a row for it). On macOS: apps in `/Applications`, `~/Applications` and `/System/Applications` (and one folder below each) whose category is a games one, like Chess; Apple's Games app and the launchers above are left out | Linux, macOS |
+| `epic` | Epic Games Launcher games (not DLC, engine tools or uninstalled leftovers) | Windows, macOS |
 | `gog` | GOG Galaxy and GOG installer games, started through GOG Galaxy when it is installed | Windows |
-| `ports` | game ports, recomps and rewrites (see below), games that come with a `hanami-game.toml`, and your own built Rust games from the `projects` folders | Linux, Windows |
-| `prism` | Prism Launcher, PolyMC and MultiMC (native, Flatpak or portable) as a row that opens to their Minecraft instances, each started through the launcher so it handles the Microsoft login | Linux, Windows |
+| `ports` | game ports, recomps and rewrites (see below), games that come with a `hanami-game.toml`, and your own built Rust games from the `projects` folders (on macOS the known-ports list has no Mac file names yet) | Linux, Windows, macOS |
+| `prism` | Prism Launcher, PolyMC and MultiMC (native, Flatpak or portable) as a row that opens to their Minecraft instances, each started through the launcher so it handles the Microsoft login | Linux, Windows, macOS |
 
 The same game found twice (for example in Steam and in the app menu) is
 listed once. Games added in the settings file win over found ones.
@@ -164,16 +177,16 @@ They are read in the background, so the panel opens before they are all in.
 | Source | Where the icon comes from |
 |---|---|
 | `steam` | Steam's own small icon for the game (`appcache/librarycache/<id>/`); a bigger copy is used when a desktop shortcut was made for the game (`steam/games/*.ico`, or on Linux `~/.local/share/icons/hicolor/*/apps/steam_icon_<id>.png`) |
-| `apps` | the entry's `Icon=`: a file path as it is, or a name looked up as an application icon in the current icon theme (KDE's `kdeglobals` setting, else GTK's, else hicolor), then its parent themes, then hicolor and pixmaps |
+| `apps` | the entry's `Icon=`: a file path as it is, or a name looked up as an application icon in the current icon theme (KDE's `kdeglobals` setting, else GTK's, else hicolor), then its parent themes, then hicolor and pixmaps; on macOS the app's own `.icns` (apps whose icon is only in an asset catalog show their first letter) |
 | `heroic` | Heroic's downloaded art in its `images-cache` folder, GOG's `goggame-<id>.ico` in the game folder, or on Windows the game's exe |
 | `lutris` | Lutris's icon (`lutris_<slug>.png` in the hicolor theme) or its cover in `lutris/coverart`; the wide banners are not used |
-| `prism` | the instance's own icon if you picked a custom one in the launcher (its `icons` folder), else the launcher's icon when the icon theme has it (Prism and PolyMC do; MultiMC doesn't), on Windows the launcher's exe |
-| `epic` | the game's exe named in the Epic manifest (Windows) |
+| `prism` | the instance's own icon if you picked a custom one in the launcher (its `icons` folder), else the launcher's icon when the icon theme has it (Prism and PolyMC do; MultiMC doesn't), on Windows the launcher's exe, on macOS the launcher app's icon |
+| `epic` | the game's exe named in the Epic manifest (Windows), or its app's icon (macOS) |
 | `gog` | `goggame-<id>.ico` in the game folder, else the game's exe (Windows) |
-| your `[[game]]` | the `icon` setting; without one, on Windows, the icon inside the `command` program when it is an exe |
+| your `[[game]]` | the `icon` setting; without one, the icon inside the `command` program when it is an exe (Windows) or an app (macOS) |
 
-Picture files can be png, jpeg, ico, svg, webp or bmp; on Windows an exe
-works too. Wide pictures are shrunk to fit the square, not cropped.
+Picture files can be png, jpeg, ico, svg, webp, bmp or a macOS icns; on
+Windows an exe works too. Wide pictures are shrunk to fit the square, not cropped.
 `hanami --list --verbose` prints the icon file picked for each game, or
 `(no icon)`.
 
@@ -205,7 +218,8 @@ Steam libraries are skipped, and folders are searched at most four levels
 down. These games get the label `port`.
 
 A game that ships a `hanami-game.toml` next to its program is found in the
-same places (docs/PORTS.md describes the file). Its label is `port` unless the
+same places (docs/PORTS.md describes the file; a `[macos]` section gives
+the Mac program). Its label is `port` unless the
 file says otherwise.
 
 ### Your own Rust games
@@ -258,6 +272,10 @@ Where Hanami looks:
   (`%LOCALAPPDATA%\Programs\PrismLauncher` or `C:\Program Files\PrismLauncher`).
 - PolyMC: `~/.local/share/PolyMC` and its Flatpak (`org.polymc.PolyMC`).
 - MultiMC: `~/.local/share/multimc` (the AUR package).
+- macOS: Prism in `~/Library/Application Support/PrismLauncher` and PolyMC
+  in `~/Library/Application Support/PolyMC`, started through
+  `Prism Launcher.app` or `PolyMC.app` in `/Applications` or
+  `~/Applications`.
 - Portable copies (a folder with `prismlauncher.cfg`, `polymc.cfg` or
   `multimc.cfg` next to the program): in your home folder, `~/Games`,
   `~/Applications`, `~/AppImages`, Downloads, the Desktop, `/opt` (Linux),
@@ -289,6 +307,7 @@ One file, created with comments the first time Hanami runs:
 
 - Linux: `~/.config/hanami/config.toml` (or `$XDG_CONFIG_HOME/hanami/config.toml`)
 - Windows: `%APPDATA%\hanami\config.toml`
+- macOS: `~/Library/Application Support/hanami/config.toml`
 
 Changes show up the next time the panel opens; only `hotkey` needs a
 restart. A mistake in the file is reported in the panel and the last good
@@ -333,15 +352,16 @@ online = true
 # Your own games. Any program can be a game. ~ means the home folder.
 [[game]]
 name = "My Game"
-command = "~/Games/my-game/my-game"   # the program to run
+command = "~/Games/my-game/my-game"   # the program to run (on macOS it can be an app, like "/Applications/My Game.app")
 args = ["--fullscreen"]               # optional
 dir = "~/Games/my-game"               # optional: folder it runs in
 label = "my label"                    # optional: the label shown in the list
-icon = "~/Games/my-game/icon.png"     # optional: png, jpeg, webp, bmp, ico, svg, or exe on Windows
+icon = "~/Games/my-game/icon.png"     # optional: png, jpeg, webp, bmp, ico, svg, icns, or exe on Windows
 env = { MANGOHUD = "1" }              # optional: extra environment variables
 ```
 
-Games started by Hanami keep running when Hanami closes.
+Games started by Hanami keep running when Hanami closes. On macOS an app is
+started the way Finder starts it, so `dir` and `env` don't reach it.
 
 ## Commands
 
@@ -356,12 +376,20 @@ Games started by Hanami keep running when Hanami closes.
 | `hanami --verbose` | print what happens (opening, focus, where games were found, how long the ports search took) for bug reports |
 | `hanami --snapshot picture.png` | draw the panel with sample games into a picture, without opening it |
 
+On macOS the program is inside the app: run
+`/Applications/Hanami.app/Contents/MacOS/hanami --toggle` and so on.
+
 ## Starting with the computer
 
 Right-click the tray icon and pick **Open at login**. A tick shows it is on;
 pick it again to turn it off. On Linux this writes
 `~/.config/autostart/hanami.desktop` (pointing at the AppImage when you run
-one); on Windows it sets the same startup entry as the installer's tick box.
+one); on Windows it sets the same startup entry as the installer's tick box;
+on macOS it writes `~/Library/LaunchAgents/dev.lilygrove.hanami.plist`.
+There's no prompt when you pick it: macOS reads the file at your next login,
+may say "Background Items Added", and from then on lists Hanami in System
+Settings, General, Login Items, under "Allow in the Background" (not in the
+"Open at Login" list). Turning it off there keeps Hanami from starting.
 Hanami then starts in the tray only, without opening the panel.
 
 ## Changing the look
@@ -461,13 +489,14 @@ behind them.
 
 **Report a problem** in the tray menu opens a new issue on Hanami's GitHub
 page in your browser, already filled in with Hanami's version, your system
-(Linux or Windows, and the desktop) and, after a crash, what went wrong.
+(Linux, Windows or macOS, and the desktop) and, after a crash, what went wrong.
 You can read and change all of it, and nothing is sent until you press
 Submit. You need a GitHub account to send it.
 
 If Hanami hit a bug last time, the panel says so once when it next opens.
 What went wrong is kept in `last-crash.txt` (Linux
-`~/.local/share/hanami/`, Windows `%LOCALAPPDATA%\hanami\`) until you
+`~/.local/share/hanami/`, Windows `%LOCALAPPDATA%\hanami\`, macOS
+`~/Library/Application Support/hanami/`) until you
 pick Report a problem; after that it isn't offered again, sent or not.
 Your user folder shows up in the report as `~`. A crash outside Hanami's
 own code, like a graphics driver taking it down, leaves no file.
@@ -482,3 +511,18 @@ own code, like a graphics driver taking it down, leaves no file.
   the environment variable `HANAMI_RENDERER=software` to force that.
 - GNOME shows tray icons only with the AppIndicator extension; the hotkey
   and `hanami --toggle` work without it.
+
+### macOS beta
+
+The Mac version is new and has had less use than the others:
+
+- No blur behind the panel yet; it is plain see-through, like on Windows.
+- Not yet tried by hand on a Mac: game controllers, Hanami actually
+  starting at login (picking **Open at login** writes its file), and
+  finding Steam, Epic, Heroic and Prism Launcher games (written to their
+  usual folders). If one of them
+  doesn't work, **Report a problem** helps.
+- The known-ports list has no Mac file names yet, so `ports` finds only
+  games with a `hanami-game.toml` and your own Rust games. GOG and Lutris
+  have no Mac source; GOG games installed in Applications show up as apps.
+- The app isn't notarized; see [Installing and updating](#installing-and-updating).
