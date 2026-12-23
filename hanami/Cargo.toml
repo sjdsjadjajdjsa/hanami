@@ -44,7 +44,7 @@ x11rb = { version = "0.14", features = ["xkb"] }
 [target.'cfg(windows)'.dependencies]
 slint = { version = "1.19", default-features = false, features = ["renderer-femtovg"] }
 winreg = "0.56"
-windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_System_Console", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 slint-build = "1.19"
